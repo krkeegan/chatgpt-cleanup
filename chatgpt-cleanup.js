@@ -69,6 +69,7 @@
     stop: false,
     rowRefs: [],       // [{tr, cb, id}]
     loadedWithArchived: false, // last chat load included archived chats
+    chatsLoaded: false,
   };
 
   // Library files tab
@@ -459,6 +460,7 @@
       if (list) {
         state.convos = list;
         state.loadedWithArchived = settings.includeArchived;
+        state.chatsLoaded = true;
         const ids = new Set(list.map((c) => c.id));
         for (const id of [...state.selected]) if (!ids.has(id)) state.selected.delete(id);
         pruneSelection();
@@ -922,7 +924,12 @@
     // "Chat deleted / still exists" needs the full chat list, including archived.
     for (const o of ui.fChat.options) if (o.value !== 'any') o.disabled = !state.loadedWithArchived;
     if (ui.fChat.selectedOptions[0] && ui.fChat.selectedOptions[0].disabled) ui.fChat.value = 'any';
-    ui.fChatHint.hidden = state.loadedWithArchived;
+    ui.fNotice.hidden = state.loadedWithArchived;
+    ui.fNoticeMsg.textContent = state.chatsLoaded
+      ? 'Chats were loaded without archived chats. Files from archived chats would look like their chat was deleted, ' +
+        'so the “chat was deleted” filter and protection need a reload that includes archived chats.'
+      : 'To protect files from protected chats and use the “chat was deleted” filter, ' +
+        'load your chats first, including archived chats.';
 
     const frag = document.createDocumentFragment();
     fstate.rowRefs = [];
@@ -984,7 +991,7 @@
         const total = list.reduce((n, f) => n + f.size, 0);
         setStatus(`Found ${list.length} files (${fmtBytes(total)}) in your Library.`);
         log(`Library scan: ${list.length} files, ${fmtBytes(total)}.` +
-          (state.convos.length ? '' : ' Load chats on the Chats tab to link files to chats and protect them.'));
+          (state.loadedWithArchived ? '' : ' Load chats (including archived) to link files to chats and protect them.'));
       } else {
         setStatus('Scan stopped.');
       }
@@ -1068,6 +1075,10 @@
     .chip .n { color: #888; font-size: 11px; margin-left: 2px; }
     .reload { background: #3b3216; border-bottom: 1px solid #6b5a1e; color: #f5d97a; }
     .reload[hidden] { display: none; }
+    .notice { background: #17324a; border-bottom: 1px solid #2f5f86; color: #cfe6fb; }
+    .notice[hidden] { display: none; }
+    button.info { background: #2f7fc1; border-color: #2f7fc1; color: #fff; font-weight: 600; }
+    button.info:hover:not(:disabled) { background: #3a8fd6; }
     label { display: inline-flex; align-items: center; gap: 4px; }
     input, select, button { font: inherit; color: inherit; background: #2b2d31; border: 1px solid #4a4c52;
       border-radius: 6px; padding: 4px 8px; }
@@ -1218,7 +1229,15 @@
     h('option', { value: 'any' }, 'any'),
     h('option', { value: 'deleted' }, 'chat was deleted'),
     h('option', { value: 'exists' }, 'chat still exists'));
-  ui.fChatHint = h('span', { class: 'hint' }, '(load chats with “include archived” to filter by chat)');
+  ui.fNoticeMsg = h('span', { style: 'flex:1' });
+  ui.fNotice = h('div', { class: 'bar notice' },
+    'ℹ️', ui.fNoticeMsg,
+    h('button', { class: 'info', onclick: () => {
+      settings.includeArchived = true;
+      ui.includeArchived.checked = true;
+      saveSettings();
+      doLoad();
+    } }, 'Load chats incl. archived'));
   ui.fSearch = h('input', { class: 'search', type: 'search', placeholder: 'Filter by file name…', oninput: applyFileFilters });
   const fSelectShown = (on) => { for (const f of fstate.filtered) fSetSel(f, on); syncFiles(); };
   ui.fHeadCb = h('input', { type: 'checkbox', title: 'Select / deselect all shown',
@@ -1298,16 +1317,16 @@
   ui.filesView = h('div', { class: 'view', hidden: true },
     h('div', { class: 'bar' },
       ui.btnScan, ui.fStop, ui.usage),
+    ui.fNotice,
     h('div', { class: 'bar protect' },
       h('b', {}, '🔒 Protect:'),
       h('label', {}, ui.fProtect, 'files made in protected chats'),
-      h('span', { class: 'hint' }, '(uses the Chats tab’s protect settings; load chats first)')),
+      h('span', { class: 'hint' }, '(uses the Chats tab’s protect settings)')),
     h('div', { class: 'bar' },
       h('label', {}, 'Older than', ui.fDays, 'days'),
       h('label', {}, 'type', ui.fType),
       h('label', {}, 'source', ui.fSource),
-      h('label', {}, 'chat', ui.fChat),
-      ui.fChatHint),
+      h('label', {}, 'chat', ui.fChat)),
     h('div', { class: 'bar' },
       ui.fSearch,
       h('button', { onclick: () => {
