@@ -22,7 +22,7 @@ Inspired by the awesome [PowerDeleteSuite](https://github.com/j0be/PowerDeleteSu
 ## Usage
 
 1. Open [chatgpt.com](https://chatgpt.com) and log in.
-2. Click the **🧹 ChatGPT Cleanup** bookmark. A panel opens over the page.
+2. Click the **ChatGPT Cleanup** bookmark. A panel opens over the page.
 3. Click **Load conversations**.
 4. Filter and select, then click **Delete selected** or **Archive selected**.
 5. Reload the page so ChatGPT's sidebar shows the changes.

@@ -45,7 +45,7 @@ Pinned chats and chosen projects can be protected.</p>
 
 <h2>Install</h2>
 <p><b>Drag this button to your bookmarks bar:</b></p>
-<p><a class="bm" href="{bm_attr}" onclick="alert('Drag this button to your bookmarks bar, then click the bookmark while on chatgpt.com.'); return false;">🧹 ChatGPT Cleanup</a></p>
+<p><a class="bm" href="{bm_attr}" onclick="alert('Drag this button to your bookmarks bar, then click the bookmark while on chatgpt.com.'); return false;">ChatGPT Cleanup</a></p>
 <p class="muted">Bookmarks bar hidden? Press Ctrl+Shift+B (⌘+Shift+B on Mac).</p>
 
 <h2>Use</h2>
