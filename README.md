@@ -44,7 +44,7 @@ ChatGPT website uses:
 |---|---|
 | List conversations | `GET /backend-api/conversations?…&is_starred=…&is_archived=…&hide_snorlax=false` |
 | List project names | `GET /backend-api/gizmos/snorlax/sidebar` |
-| Delete | `PATCH /backend-api/conversation/{id}` with `{"is_visible": false}` |
+| Delete | `DELETE /backend-api/conversation/id/{id}` (falls back to `PATCH /backend-api/conversation/{id}` with `{"is_visible": false}` if unavailable) |
 | Delete and trash files | `DELETE /backend-api/conversation/id/{id}?delete_generated_artifacts=…&delete_uploaded_artifacts=…` |
 | Archive | `PATCH /backend-api/conversation/{id}` with `{"is_archived": true}` |
 | Backup | `GET /backend-api/conversation/{id}` |

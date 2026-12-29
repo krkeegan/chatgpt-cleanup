@@ -53,6 +53,7 @@
   const state = {
     token: null,
     accountId: null,   // workspace id (Team/Enterprise); sent as chatgpt-account-id
+    legacyDelete: false, // true once the DELETE endpoint was found unavailable
     convos: [],        // {id, title, created, updated, archived, pinned, projectId}
     projects: new Map(), // projectId -> name
     filtered: [],      // current view (filtered + sorted)
@@ -155,7 +156,9 @@
       await sleep(wait);
       return api(path, opts, attempt + 1);
     }
-    if (!r.ok) throw new Error(`${opts.method || 'GET'} ${path} → HTTP ${r.status}`);
+    if (!r.ok) {
+      throw Object.assign(new Error(`${opts.method || 'GET'} ${path} → HTTP ${r.status}`), { status: r.status });
+    }
     const text = await r.text();
     return text ? JSON.parse(text) : null;
   }
@@ -453,17 +456,24 @@
     if (!confirm(msg)) return;
 
     const delay = Math.max(0, Number(ui.delay.value) || 0);
-    // Plain delete/archive: PATCH the conversation. Deleting with files uses the
-    // DELETE endpoint ChatGPT's "Also delete files…" checkbox calls.
-    const request = (id) => {
+    // Archive: PATCH is_archived. Delete: the DELETE endpoint ChatGPT's own delete
+    // dialog uses (file options as query params). For plain deletes only, fall back
+    // to the older PATCH is_visible:false if the DELETE endpoint isn't available.
+    const send = async (id) => {
       if (kind === 'archive') {
-        return ['/conversation/' + id, { method: 'PATCH', body: JSON.stringify({ is_archived: true }) }];
+        return api('/conversation/' + id, { method: 'PATCH', body: JSON.stringify({ is_archived: true }) });
       }
-      if (gen || upl) {
-        return [`/conversation/id/${id}?delete_generated_artifacts=${gen}&delete_uploaded_artifacts=${upl}`,
-          { method: 'DELETE' }];
+      const legacy = () => api('/conversation/' + id, { method: 'PATCH', body: JSON.stringify({ is_visible: false }) });
+      if (!gen && !upl && state.legacyDelete) return legacy();
+      const qs = gen || upl ? `?delete_generated_artifacts=${gen}&delete_uploaded_artifacts=${upl}` : '';
+      try {
+        return await api(`/conversation/id/${id}${qs}`, { method: 'DELETE' });
+      } catch (e) {
+        if (gen || upl || (e.status !== 404 && e.status !== 405)) throw e;
+        log(`DELETE endpoint returned HTTP ${e.status}; falling back to the older delete method.`);
+        state.legacyDelete = true;
+        return legacy();
       }
-      return ['/conversation/' + id, { method: 'PATCH', body: JSON.stringify({ is_visible: false }) }];
     };
     let ok = 0, fail = 0, skipped = 0;
     setBusy(true);
@@ -475,7 +485,7 @@
         const c = targets[i];
         if (isProtected(c)) { skipped++; continue; } // settings changed mid-run
         try {
-          await api(...request(c.id));
+          await send(c.id);
           ok++;
           state.selected.delete(c.id);
           if (kind === 'delete') c._gone = true; else c.archived = true;
