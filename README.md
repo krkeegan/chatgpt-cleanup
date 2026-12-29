@@ -14,6 +14,9 @@ Inspired by the awesome [PowerDeleteSuite](https://github.com/j0be/PowerDeleteSu
 - **Delete by age:** "older than N days", or a before/after date range, by created or last-updated date
 - **Pick by hand:** click rows to select them, Shift-click to select a range, filter by title (regex optional), sort by any column
 - **Protect what matters:** never touches pinned chats (on by default), all project chats, or the projects you choose
+- **Optionally trash the chats' files:** when deleting, also move files ChatGPT created and/or files you
+  uploaded to Trash in your Library (like ChatGPT's "Also delete files uploaded or created in this chat").
+  Both are off by default.
 - **Archive instead of delete** if you want to be able to undo it
 - **Back up** the selected conversations to a JSON file before deleting
 - Rate-limit friendly: a delay you can set between requests, automatic retry, and a Stop button
@@ -42,6 +45,7 @@ ChatGPT website uses:
 | List conversations | `GET /backend-api/conversations?…&is_starred=…&is_archived=…&hide_snorlax=false` |
 | List project names | `GET /backend-api/gizmos/snorlax/sidebar` |
 | Delete | `PATCH /backend-api/conversation/{id}` with `{"is_visible": false}` |
+| Delete and trash files | `DELETE /backend-api/conversation/id/{id}?delete_generated_artifacts=…&delete_uploaded_artifacts=…` |
 | Archive | `PATCH /backend-api/conversation/{id}` with `{"is_archived": true}` |
 | Backup | `GET /backend-api/conversation/{id}` |
 

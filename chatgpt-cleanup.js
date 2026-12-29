@@ -36,6 +36,8 @@
       protectAllProjects: !!s.protectAllProjects,
       protectedProjects: new Set(Array.isArray(s.protectedProjects) ? s.protectedProjects : []),
       includeArchived: !!s.includeArchived,
+      deleteGenerated: !!s.deleteGenerated,   // also trash files ChatGPT created
+      deleteUploaded: !!s.deleteUploaded,     // also trash files you uploaded
       delay: Number.isFinite(s.delay) ? s.delay : 400,
     };
   })();
@@ -50,6 +52,7 @@
   // ---------------------------------------------------------------- state
   const state = {
     token: null,
+    accountId: null,   // workspace id (Team/Enterprise); sent as chatgpt-account-id
     convos: [],        // {id, title, created, updated, archived, pinned, projectId}
     projects: new Map(), // projectId -> name
     filtered: [],      // current view (filtered + sorted)
@@ -112,7 +115,17 @@
     const j = await r.json();
     if (!j || !j.accessToken) throw new Error('No access token. Are you logged in?');
     state.token = j.accessToken;
+    state.accountId = (j.account && j.account.id) || null;
     return state.token;
+  }
+
+  // The workspace currently selected in the ChatGPT UI. The `_account` cookie
+  // reflects the workspace switcher; fall back to the session's account.
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function accountId() {
+    const c = cookie('_account');
+    if (c && UUID_RE.test(c)) return c;
+    return state.accountId && UUID_RE.test(state.accountId) ? state.accountId : null;
   }
 
   async function api(path, opts = {}, attempt = 0) {
@@ -122,6 +135,8 @@
     };
     const did = cookie('oai-did');
     if (did) headers['oai-device-id'] = did;
+    const acct = accountId();
+    if (acct) headers['chatgpt-account-id'] = acct;
 
     const r = await fetch('/backend-api' + path, {
       ...opts,
@@ -426,23 +441,41 @@
     const shownIds = new Set(state.filtered.map((c) => c.id));
     const hidden = targets.filter((c) => !shownIds.has(c.id)).length;
     const verb = kind === 'delete' ? 'DELETE' : 'archive';
+    const gen = kind === 'delete' && settings.deleteGenerated;
+    const upl = kind === 'delete' && settings.deleteUploaded;
+    const fileNote = gen || upl
+      ? `\n\nFiles ${gen && upl ? 'created by ChatGPT and uploaded by you' : gen ? 'created by ChatGPT' : 'uploaded by you'} in these chats will be moved to Trash in your Library.`
+      : (kind === 'delete' ? '\n\nFiles from these chats will stay in your Library.' : '');
     const msg = `${verb} ${targets.length} conversation(s)?` +
       (hidden ? `\n\nNote: ${hidden} selected conversation(s) are hidden by the current filter and WILL be included.` : '') +
+      fileNote +
       (kind === 'delete' ? '\n\nDeleted conversations cannot be recovered from the ChatGPT UI.' : '');
     if (!confirm(msg)) return;
 
     const delay = Math.max(0, Number(ui.delay.value) || 0);
-    const body = JSON.stringify(kind === 'delete' ? { is_visible: false } : { is_archived: true });
+    // Plain delete/archive: PATCH the conversation. Deleting with files uses the
+    // DELETE endpoint ChatGPT's "Also delete files…" checkbox calls.
+    const request = (id) => {
+      if (kind === 'archive') {
+        return ['/conversation/' + id, { method: 'PATCH', body: JSON.stringify({ is_archived: true }) }];
+      }
+      if (gen || upl) {
+        return [`/conversation/id/${id}?delete_generated_artifacts=${gen}&delete_uploaded_artifacts=${upl}`,
+          { method: 'DELETE' }];
+      }
+      return ['/conversation/' + id, { method: 'PATCH', body: JSON.stringify({ is_visible: false }) }];
+    };
     let ok = 0, fail = 0, skipped = 0;
     setBusy(true);
-    log(`Starting ${kind} of ${targets.length} conversation(s)…`);
+    log(`Starting ${kind} of ${targets.length} conversation(s)` +
+      (gen || upl ? ` (also trashing ${[gen && 'generated', upl && 'uploaded'].filter(Boolean).join(' + ')} files)` : '') + '…');
     try {
       for (let i = 0; i < targets.length; i++) {
         if (state.stop) { log('Stopped by user.'); break; }
         const c = targets[i];
         if (isProtected(c)) { skipped++; continue; } // settings changed mid-run
         try {
-          await api('/conversation/' + c.id, { method: 'PATCH', body });
+          await api(...request(c.id));
           ok++;
           state.selected.delete(c.id);
           if (kind === 'delete') c._gone = true; else c.archived = true;
@@ -557,6 +590,8 @@
     .status { color: #9ad; margin-bottom: 4px; }
     .log { max-height: 90px; overflow: auto; font: 11px/1.4 ui-monospace, monospace; color: #999; }
     .hint { color: #888; font-size: 12px; }
+    .files { display: inline-flex; align-items: center; gap: 10px; color: #bbb; }
+    .bar.actions { border-bottom: none; padding-top: 0; }
   `;
 
   const ui = {};
@@ -618,6 +653,10 @@
   ui.btnBackup = h('button', { onclick: doBackup, title: 'Download the full content of selected conversations as JSON' }, 'Backup selected');
   ui.btnArchive = h('button', { onclick: () => doBulk('archive') }, 'Archive selected');
   ui.btnDelete = h('button', { class: 'danger', onclick: () => doBulk('delete') }, 'Delete selected');
+  ui.delGenerated = h('input', { type: 'checkbox', checked: settings.deleteGenerated,
+    onchange: () => { settings.deleteGenerated = ui.delGenerated.checked; saveSettings(); } });
+  ui.delUploaded = h('input', { type: 'checkbox', checked: settings.deleteUploaded,
+    onchange: () => { settings.deleteUploaded = ui.delUploaded.checked; saveSettings(); } });
 
   ui.reloadMsg = h('span', { style: 'flex:1' });
   ui.reloadBar = h('div', { class: 'bar reload', hidden: true },
@@ -683,6 +722,12 @@
           ui.tbody)),
       h('div', { class: 'bar' },
         h('label', { title: 'Delay between API requests, to avoid rate limits' }, 'Delay', ui.delay, 'ms'),
+        h('span', { style: 'flex:1' }),
+        h('span', { class: 'files', title: 'When deleting, also move files from those chats to Trash in your Library (like ChatGPT’s “Also delete files uploaded or created in this chat”)' },
+          'On delete, also trash files:',
+          h('label', {}, ui.delGenerated, 'created by ChatGPT'),
+          h('label', {}, ui.delUploaded, 'uploaded by me'))),
+      h('div', { class: 'bar actions' },
         h('span', { style: 'flex:1' }),
         ui.btnBackup, ui.btnArchive, ui.btnDelete),
       h('footer', {}, ui.status, ui.log)));
