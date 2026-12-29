@@ -745,7 +745,12 @@
       size: Number(it.file_size_bytes ?? it.size_bytes ?? it.size) || 0,
       created: toDate(it.record_creation_time || it.created_at || it.create_time || it.updated_at),
       type: isImage ? 'image' : 'document',
-      chatId: it.origination_thread_id || null,   // set for files ChatGPT created in a chat
+      // ChatGPT's own output (reports, files written by code) has library_artifact_type set;
+      // generated images (probably) have image_gen_attribution. Uploads have neither.
+      generated: it.library_artifact_type != null || it.image_gen_attribution != null,
+      // The chat the file came from, when known. Not a sign of who made it: pasted
+      // text you upload is linked to its chat too.
+      chatId: it.origination_thread_id || null,
     };
   }
 
@@ -866,8 +871,8 @@
     const list = fstate.files.filter((f) => {
       if (cutoff && !(f.created && f.created < cutoff)) return false;
       if (type !== 'all' && f.type !== type) return false;
-      if (source === 'generated' && !f.chatId) return false;
-      if (source === 'uploaded' && f.chatId) return false;
+      if (source === 'generated' && !f.generated) return false;
+      if (source === 'uploaded' && f.generated) return false;
       if (chat === 'deleted' && chatDeleted(f) !== true) return false;
       if (chat === 'exists' && chatDeleted(f) !== false) return false;
       if (q && !f.name.toLowerCase().includes(q)) return false;
@@ -957,7 +962,7 @@
         h('td', { class: 't' },
           prot ? h('span', { class: 'lock', title: 'Protected' }, '🔒') : null,
           h('span', { title: f.name }, (f.type === 'image' ? '🖼 ' : '📄 ') + f.name),
-          h('span', { class: 'tag' }, f.chatId ? 'ChatGPT-made' : 'uploaded'),
+          h('span', { class: 'tag' }, f.generated ? 'ChatGPT-made' : 'uploaded'),
           gone === true ? h('span', { class: 'tag gone' }, 'chat deleted')
             : f.chatId ? h('a', { class: 'tag chat', href: '/c/' + f.chatId, target: '_blank', rel: 'noopener',
               title: 'Open the chat this file came from' }, '💬 ' + (chat ? chat.title : 'chat')) : null),
