@@ -735,8 +735,8 @@
   function toFile(it, cat) {
     const mime = it.mime_type || it.file_mime_type || '';
     const name = it.name || it.file_name || '(unnamed)';
-    const isImage = /^image\//.test(mime) || it.file_type === 'image' || cat === 'image' ||
-      /\.(png|jpe?g|gif|webp|heic|bmp|svg)$/i.test(name);
+    const isImage = it.library_file_category === 'image' || /^image\//.test(mime) || it.file_type === 'image' ||
+      cat === 'image' || /\.(png|jpe?g|gif|webp|heic|bmp|svg)$/i.test(name);
     return {
       id: it.id,
       fileId: it.file_id || '',
@@ -767,6 +767,8 @@
           let added = 0, dupes = 0;
           for (const it of items) {
             if (!it || !it.id || (it.kind && it.kind !== 'file') || it.trashed_at) continue;
+            // Only files you own. Never touch connected sources (e.g. a mounted Google Drive).
+            if (it.access_kind && it.access_kind !== 'owned') continue;
             if (byId.has(it.id)) { dupes++; continue; }
             byId.set(it.id, toFile(it, cat));
             added++;
