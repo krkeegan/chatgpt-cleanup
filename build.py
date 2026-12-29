@@ -8,8 +8,13 @@ Outputs (in dist/, which is git-ignored and published by GitHub Pages):
 import datetime
 import html
 import os
+import re
+import sys
 from pathlib import Path
 from urllib.parse import quote
+
+# Firefox truncates bookmark URLs longer than this.
+MAX_BOOKMARKLET = 65536
 
 here = Path(__file__).resolve().parent
 dist = here / "dist"
@@ -17,8 +22,23 @@ dist.mkdir(exist_ok=True)
 
 src = (here / "chatgpt-cleanup.js").read_text(encoding="utf-8")
 
-# Newlines are kept (as %0A) so // comments stay safe; no minifier needed.
-bookmarklet = "javascript:" + quote(src, safe="")
+
+def shrink(js: str) -> str:
+    """Safe, dependency-free size reduction: drop the header comment, leading
+    indentation and whole-line // comments. Newlines are kept, so trailing
+    // comments and ASI still behave exactly as in the source."""
+    js = re.sub(r"\A/\*.*?\*/\s*", "", js, flags=re.S)
+    lines = (line.strip() for line in js.split("\n"))
+    return "\n".join(line for line in lines if line and not line.startswith("//"))
+
+
+# Percent-encode only what must be: %, '#', whitespace/control and non-ASCII
+# characters. Everything else stays literal to keep the URL short.
+SAFE = "!$&'()*+,-./:;=?@_~[]{}<>|^`\"\\ "
+bookmarklet = "javascript:" + quote(shrink(src), safe=SAFE)
+if len(bookmarklet) > MAX_BOOKMARKLET:
+    print(f"WARNING: bookmarklet is {len(bookmarklet):,} chars; Firefox truncates "
+          f"bookmarks over {MAX_BOOKMARKLET:,}.", file=sys.stderr)
 (dist / "bookmarklet.txt").write_text(bookmarklet + "\n", encoding="utf-8")
 
 sha = os.environ.get("GITHUB_SHA", "")[:7]
