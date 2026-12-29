@@ -40,8 +40,9 @@ page = f"""<!doctype html>
  button {{ font: inherit; padding: 4px 12px; }}
 </style></head><body>
 <h1>🧹 ChatGPT Cleanup</h1>
-<p>Delete or archive ChatGPT conversations in bulk: by age, by title, or by picking them by hand.
-Pinned chats and chosen projects can be protected.</p>
+<p>Delete, archive or export ChatGPT conversations in bulk: by age, by title, or by picking them by hand.
+Pinned chats and chosen projects can be protected. Export to Markdown, and clean up files in your
+ChatGPT Library too.</p>
 
 <h2>Install</h2>
 <p><b>Drag this button to your bookmarks bar:</b></p>

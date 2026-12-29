@@ -18,7 +18,11 @@ Inspired by the awesome [PowerDeleteSuite](https://github.com/j0be/PowerDeleteSu
   uploaded to Trash in your Library (like ChatGPT's "Also delete files uploaded or created in this chat").
   Both are off by default.
 - **Archive instead of delete** if you want to be able to undo it
-- **Back up** the selected conversations to a JSON file before deleting
+- **Export** the selected conversations as Markdown (a .zip with one file per chat, or one combined
+  file) or as raw JSON. Do this before deleting anything you might want later.
+- **Library files tab:** scan your ChatGPT Library and move files to Trash in bulk, with storage usage
+  shown. Filter by age, images vs. documents, made by ChatGPT vs. uploaded, and "chat was deleted"
+  (files left behind by chats that no longer exist). Files made in protected chats are protected too.
 - Rate-limit friendly: a delay you can set between requests, automatic retry, and a Stop button
 - Your settings are remembered in your browser
 
@@ -29,6 +33,9 @@ Inspired by the awesome [PowerDeleteSuite](https://github.com/j0be/PowerDeleteSu
 3. Click **Load conversations**.
 4. Filter and select, then click **Delete selected** or **Archive selected**.
 5. Reload the page so ChatGPT's sidebar shows the changes.
+
+For files, switch to the **Library files** tab and click **Scan library**. Load chats on the
+**Chats** tab first (with "include archived") so files can be linked to their chats and protected.
 
 Click the bookmark again to close the panel.
 
@@ -47,7 +54,14 @@ ChatGPT website uses:
 | Delete | `DELETE /backend-api/conversation/id/{id}` (falls back to `PATCH /backend-api/conversation/{id}` with `{"is_visible": false}` if unavailable) |
 | Delete and trash files | `DELETE /backend-api/conversation/id/{id}?delete_generated_artifacts=…&delete_uploaded_artifacts=…` |
 | Archive | `PATCH /backend-api/conversation/{id}` with `{"is_archived": true}` |
-| Backup | `GET /backend-api/conversation/{id}` |
+| Export | `GET /backend-api/conversation/{id}` |
+| List Library files | `GET /backend-api/files/library/nodes?cursor=…` |
+| Library storage usage | `GET /backend-api/files/library/storage/usage` |
+| Move a file to Trash | `POST /backend-api/files/library/files/{id}/delete_stream?…&soft_delete=true` |
+
+The Library endpoints were documented by
+[tiephoangdev/chatgpt-cleanup](https://github.com/tiephoangdev/chatgpt-cleanup), a Chrome extension
+for cleaning up Library files.
 
 Nothing is sent anywhere except chatgpt.com. There's no server and no tracking, and it loads no external scripts.
 
