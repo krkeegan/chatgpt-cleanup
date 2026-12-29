@@ -10,9 +10,12 @@ permissions:
   pages: write
   id-token: write
 
+# One deployment at a time. Don't cancel a deployment that's already running
+# (that can leave it half-finished); newer pushes queue behind it, and runs
+# queued in between are skipped in favor of the latest.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -20,13 +23,20 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      # Unique per attempt: re-running a failed run otherwise leaves several
+      # "github-pages" artifacts in the run and deploy-pages refuses to pick one.
+      ARTIFACT: github-pages-${{ github.run_attempt }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build bookmarklet
         run: python3 build.py
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+          name: ${{ env.ARTIFACT }}
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.ARTIFACT }}
