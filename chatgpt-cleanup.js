@@ -745,8 +745,9 @@
       size: Number(it.file_size_bytes ?? it.size_bytes ?? it.size) || 0,
       created: toDate(it.record_creation_time || it.created_at || it.create_time || it.updated_at),
       type: isImage ? 'image' : 'document',
-      // ChatGPT's own output (reports, files written by code) has library_artifact_type set;
-      // generated images (probably) have image_gen_attribution. Uploads have neither.
+      // ChatGPT's own output has library_artifact_type set ("report", "other", "image");
+      // generated images also have image_gen_attribution. Uploads have neither.
+      // (Confirmed against real Library data, Dec 2026.)
       generated: it.library_artifact_type != null || it.image_gen_attribution != null,
       // The chat the file came from, when known. Not a sign of who made it: pasted
       // text you upload is linked to its chat too.
