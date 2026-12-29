@@ -5,7 +5,7 @@ A bookmarklet for deleting or archiving ChatGPT conversations in bulk.
 Inspired by the awesome [PowerDeleteSuite](https://github.com/j0be/PowerDeleteSuite) by
 [j0be](https://github.com/j0be), the bookmarklet for cleaning up your Reddit history.
 
-### ➡️ [Install it from the install page](https://USERNAME.github.io/REPO/)
+### ➡️ [Install it from the install page](https://krkeegan.github.io/chatgpt-cleanup/)
 
 (GitHub strips `javascript:` links from READMEs, so the drag-to-install button lives on that page.)
 
